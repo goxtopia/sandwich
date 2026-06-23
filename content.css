@@ -1,0 +1,249 @@
+/* Styles injected into the target web page */
+
+/* Word highlights and explanations */
+.sandwich-word-highlight {
+  position: relative;
+  border-bottom: 1.5px dotted #8b5cf6;
+  cursor: help;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
+.sandwich-word-highlight:hover {
+  background-color: rgba(139, 92, 246, 0.12);
+  border-bottom-style: solid;
+  border-bottom-color: #d946ef;
+}
+
+.sandwich-word-explanation {
+  font-size: 0.85em !important;
+  color: #a855f7 !important;
+  font-weight: 500 !important;
+  font-style: normal !important;
+  margin-left: 4px !important;
+  margin-right: 2px !important;
+  opacity: 0.9;
+  display: inline-block;
+  vertical-align: baseline;
+  user-select: none;
+}
+
+/* Dark mode adaptive color for explanations */
+@media (prefers-color-scheme: dark) {
+  .sandwich-word-explanation {
+    color: #c084fc !important;
+  }
+  .sandwich-word-highlight {
+    border-bottom-color: #a78bfa;
+  }
+}
+
+/* Block Replacement styling */
+.sandwich-block-wrapper {
+  position: relative;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  border-left: 3px solid transparent;
+  padding-left: 0px;
+}
+
+.sandwich-block-wrapper:hover {
+  border-left-color: #8b5cf6;
+  padding-left: 8px;
+  background-color: rgba(139, 92, 246, 0.02);
+}
+
+.sandwich-block-toggle-badge {
+  position: absolute;
+  right: 8px;
+  top: -10px;
+  font-size: 9px !important;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  font-weight: 600 !important;
+  background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%) !important;
+  color: white !important;
+  padding: 2px 6px !important;
+  border-radius: 10px !important;
+  opacity: 0;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  cursor: pointer;
+  z-index: 10;
+  user-select: none;
+  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.3);
+}
+
+.sandwich-block-wrapper:hover .sandwich-block-toggle-badge {
+  opacity: 0.85;
+}
+
+.sandwich-block-toggle-badge:hover {
+  opacity: 1 !important;
+  transform: scale(1.05);
+}
+
+/* Progress bar at the top of viewport */
+.sandwich-global-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 4px;
+  width: 0%;
+  background: linear-gradient(90deg, #6366f1 0%, #a855f7 50%, #d946ef 100%);
+  z-index: 2147483647; /* Maximum z-index */
+  transition: width 0.3s cubic-bezier(0.1, 0.8, 0.2, 1);
+  box-shadow: 0 1px 10px rgba(99, 102, 241, 0.5);
+  pointer-events: none;
+}
+
+/* Floating Status Widget in bottom-right corner */
+.sandwich-floating-widget {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 14px 18px;
+  width: 280px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  z-index: 2147483646;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: sandwichSlideUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  user-select: none;
+}
+
+@keyframes sandwichSlideUp {
+  from { transform: translateY(40px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.sandwich-widget-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding-bottom: 8px;
+}
+
+.sandwich-widget-title {
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: linear-gradient(to right, #ffffff, #c7d2fe);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.sandwich-widget-close {
+  cursor: pointer;
+  font-size: 14px;
+  color: #94a3b8;
+  transition: color 0.2s;
+}
+
+.sandwich-widget-close:hover {
+  color: #f8fafc;
+}
+
+.sandwich-widget-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sandwich-widget-text {
+  font-size: 12px !important;
+  color: #cbd5e1 !important;
+  line-height: 1.4 !important;
+}
+
+.sandwich-widget-progress-track {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 10px;
+  height: 6px;
+  overflow: hidden;
+}
+
+.sandwich-widget-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #6366f1 0%, #a855f7 100%);
+  border-radius: 10px;
+  transition: width 0.3s ease;
+}
+
+.sandwich-widget-footer {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.sandwich-widget-btn {
+  flex: 1;
+  padding: 6px 10px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  border-radius: 8px !important;
+  border: none !important;
+  cursor: pointer !important;
+  transition: all 0.2s !important;
+  text-align: center !important;
+}
+
+.sandwich-widget-btn-primary {
+  background: #ef4444 !important;
+  color: white !important;
+}
+
+.sandwich-widget-btn-primary:hover {
+  background: #dc2626 !important;
+}
+
+.sandwich-widget-btn-secondary {
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: #94a3b8 !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+.sandwich-widget-btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #f8fafc !important;
+}
+
+/* Selection Translation Tooltip Bubble */
+.sandwich-selection-bubble {
+  position: absolute;
+  background: rgba(15, 23, 42, 0.9) !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 8px !important;
+  padding: 6px 12px !important;
+  font-size: 11px !important;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  z-index: 2147483647 !important;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  white-space: nowrap;
+  transform: translateX(-50%) !important;
+  animation: sandwichFadeInUp 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.sandwich-selection-bubble.error {
+  background: rgba(239, 68, 68, 0.95) !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+}
+
+@keyframes sandwichFadeInUp {
+  from { opacity: 0; transform: translate(-50%, 6px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}

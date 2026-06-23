@@ -1,0 +1,22 @@
+{
+  "name": "sandwich-extension",
+  "version": "1.0.0",
+  "description": "Chrome Extension for bilingual vocabulary learning (sandwich reading style)",
+  "main": "background.js",
+  "scripts": {
+    "build": "node build.js"
+  },
+  "keywords": [
+    "chrome",
+    "extension",
+    "english",
+    "learning",
+    "llm",
+    "openai"
+  ],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "archiver": "^6.0.1"
+  }
+}

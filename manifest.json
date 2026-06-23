@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "Sandwich Reading (三明治英语阅读)",
+  "version": "1.0.0",
+  "description": "根据英文词汇水平，利用LLM（大语言模型）为网页上的陌生/冷门单词及词组添加解释标记，支持双语或纯英解释。",
+  "permissions": [
+    "storage",
+    "activeTab",
+    "contextMenus"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Sandwich Reading Settings"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "css": [
+        "content.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}
