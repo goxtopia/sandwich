@@ -44,13 +44,13 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   }
 
   if (request.action === 'show_selection_loading') {
-    showSelectionLoading();
-    sendResponse({ success: true });
+    const contextInfo = showSelectionLoading();
+    sendResponse({ success: true, ...contextInfo });
     return;
   }
 
   if (request.action === 'apply_selection_annotation') {
-    applySelectionAnnotation(request.word, request.explanation, request.explainLang);
+    applySelectionAnnotation(request.word, request.explanation, request.contextualExplanation, request.explainLang);
     sendResponse({ success: true });
     return;
   }
@@ -65,6 +65,108 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 // Helper: Escape Regex Special Characters
 function escapeRegex(string) {
   return string.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
+}
+
+// Helper: Calculate text offset of a Node relative to a parent element's textContent
+function getTextOffsetOfNode(root, targetNode, targetOffset) {
+  let offset = 0;
+  let found = false;
+
+  function walk(node) {
+    if (found) return;
+    if (node === targetNode) {
+      offset += targetOffset;
+      found = true;
+      return;
+    }
+    if (node.nodeType === Node.TEXT_NODE) {
+      offset += node.nodeValue.length;
+    } else if (node.nodeType === Node.ELEMENT_NODE) {
+      for (const child of node.childNodes) {
+        walk(child);
+        if (found) return;
+      }
+    }
+  }
+
+  walk(root);
+  return found ? offset : -1;
+}
+
+// Helper: Retrieve the surrounding sentence context for selection
+function getSelectionContext(selection, range) {
+  try {
+    const selectedText = range.toString().trim();
+    if (!selectedText) return { word: '', context: '' };
+
+    // Find the parent block element
+    let parent = range.commonAncestorContainer;
+    if (parent.nodeType !== Node.ELEMENT_NODE) {
+      parent = parent.parentNode;
+    }
+    const blockElement = parent.closest('p, li, h1, h2, h3, h4, h5, h6, blockquote, td, div') || parent;
+    const blockText = blockElement.textContent || '';
+
+    // Calculate start and end offsets relative to blockElement's textContent
+    const startIndex = getTextOffsetOfNode(blockElement, range.startContainer, range.startOffset);
+    const endIndex = getTextOffsetOfNode(blockElement, range.endContainer, range.endOffset);
+
+    if (startIndex !== -1 && endIndex !== -1) {
+      // Reconstruct text with target markers
+      const textBefore = blockText.substring(0, startIndex);
+      const selText = blockText.substring(startIndex, endIndex);
+      const textAfter = blockText.substring(endIndex);
+
+      const markedText = textBefore + '__TARGET_START__' + selText + '__TARGET_END__' + textAfter;
+
+      const markerStartIdx = markedText.indexOf('__TARGET_START__');
+      const markerEndIdx = markedText.indexOf('__TARGET_END__');
+
+      // Find sentence start (look backward for '.', '?', '!', '\n')
+      let sentenceStart = 0;
+      for (let i = markerStartIdx - 1; i >= 0; i--) {
+        if (['.', '?', '!', '\n'].includes(markedText[i])) {
+          sentenceStart = i + 1;
+          break;
+        }
+      }
+
+      // Find sentence end (look forward for '.', '?', '!', '\n')
+      let sentenceEnd = markedText.length;
+      for (let i = markerEndIdx; i < markedText.length; i++) {
+        if (['.', '?', '!', '\n'].includes(markedText[i])) {
+          sentenceEnd = i + 1;
+          break;
+        }
+      }
+
+      let sentence = markedText.substring(sentenceStart, sentenceEnd).trim();
+
+      // Replace markers with Markdown emphasis (**word**)
+      sentence = sentence.replace('__TARGET_START__', '**').replace('__TARGET_END__', '**');
+      
+      // Normalize whitespace
+      sentence = sentence.replace(/\s+/g, ' ');
+
+      return {
+        word: selectedText,
+        context: sentence
+      };
+    }
+
+    return {
+      word: selectedText,
+      context: selectedText
+    };
+  } catch (err) {
+    console.error('Error getting selection context:', err);
+    try {
+      const selectedText = range.toString().trim();
+      return { word: selectedText, context: selectedText };
+    } catch (_) {
+      return { word: '', context: '' };
+    }
+  }
 }
 
 // Find Candidate Elements in the DOM
@@ -557,7 +659,7 @@ function showSelectionLoading() {
     const range = selection.getRangeAt(0);
     const rect = range.getBoundingClientRect();
     
-    if (rect.width === 0 && rect.height === 0) return;
+    if (rect.width === 0 && rect.height === 0) return null;
 
     const bubble = document.createElement('div');
     bubble.className = 'sandwich-selection-bubble';
@@ -571,11 +673,14 @@ function showSelectionLoading() {
     bubble.innerHTML = '<span>⏳ 正在翻译...</span>';
     
     document.body.appendChild(bubble);
+
+    return getSelectionContext(selection, range);
   }
+  return null;
 }
 
 // Apply translation inline directly to selected text
-function applySelectionAnnotation(word, explanation, explainLang) {
+function applySelectionAnnotation(word, explanation, contextualExplanation, explainLang) {
   removeSelectionBubbles();
   
   const selection = window.getSelection();
@@ -594,6 +699,14 @@ function applySelectionAnnotation(word, explanation, explainLang) {
     explanationSpan.textContent = `(${explanation})`;
     
     wrapperSpan.appendChild(explanationSpan);
+
+    // If we have a contextual explanation, append a tooltip span
+    if (contextualExplanation) {
+      const tooltipSpan = document.createElement('span');
+      tooltipSpan.className = 'sandwich-word-tooltip';
+      tooltipSpan.innerHTML = `<strong>在该句中的释义：</strong><br>${contextualExplanation}`;
+      wrapperSpan.appendChild(tooltipSpan);
+    }
 
     // Track the parent node so it can be restored on page reset
     const parent = range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE

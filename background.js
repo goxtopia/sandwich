@@ -30,50 +30,54 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     const selectionText = info.selectionText.trim();
     if (!selectionText) return;
 
-    // Inform content script to show a loading bubble
+    // Inform content script to show a loading bubble and retrieve selection context
     chrome.tabs.sendMessage(tab.id, {
       action: 'show_selection_loading',
       text: selectionText
-    }, () => {
+    }, async (response) => {
       // Suppress error if content script isn't listening yet
       const err = chrome.runtime.lastError;
-    });
 
-    try {
-      // Get active config from storage
-      const config = await new Promise(resolve => {
-        chrome.storage.local.get({
-          apiUrl: 'http://localhost:8080/v1',
-          apiKey: '',
-          apiModel: 'qwen2.5',
-          apiTemp: 0.2,
-          userLevel: 'cet4',
-          explainLang: 'zh'
-        }, resolve);
-      });
+      const context = (response && response.context) ? response.context : selectionText;
+      const word = (response && response.word) ? response.word : selectionText;
 
-      // Request LLM translation for selection
-      const result = await translateSelection(selectionText, config);
-
-      if (result && result.success) {
-        // Send translation back to tab
-        chrome.tabs.sendMessage(tab.id, {
-          action: 'apply_selection_annotation',
-          word: selectionText,
-          explanation: result.explanation,
-          explainLang: config.explainLang
+      try {
+        // Get active config from storage
+        const config = await new Promise(resolve => {
+          chrome.storage.local.get({
+            apiUrl: 'http://localhost:8080/v1',
+            apiKey: '',
+            apiModel: 'qwen2.5',
+            apiTemp: 0.2,
+            userLevel: 'cet4',
+            explainLang: 'zh'
+          }, resolve);
         });
-      } else {
-        throw new Error(result ? result.error : '翻译失败');
+
+        // Request LLM translation for selection with context
+        const result = await translateSelection(word, context, config);
+
+        if (result && result.success) {
+          // Send translation back to tab
+          chrome.tabs.sendMessage(tab.id, {
+            action: 'apply_selection_annotation',
+            word: word,
+            explanation: result.explanation,
+            contextualExplanation: result.contextualExplanation,
+            explainLang: config.explainLang
+          });
+        } else {
+          throw new Error(result ? result.error : '翻译失败');
+        }
+      } catch (err) {
+        console.error('Selection translation error:', err);
+        chrome.tabs.sendMessage(tab.id, {
+          action: 'apply_selection_error',
+          text: word,
+          error: err.message
+        });
       }
-    } catch (err) {
-      console.error('Selection translation error:', err);
-      chrome.tabs.sendMessage(tab.id, {
-        action: 'apply_selection_error',
-        text: selectionText,
-        error: err.message
-      });
-    }
+    });
   }
 });
 
@@ -245,6 +249,10 @@ Explanation Style: ${languageInstruction}
 function sanitizeJsonString(str) {
   let cleaned = str.trim();
   
+  // Remove thought or thinking blocks (e.g., <thought>...</thought> or <think>...</think>)
+  cleaned = cleaned.replace(/^<(thought|think)>[\s\S]*?<\/\1>/gi, '');
+  cleaned = cleaned.trim();
+  
   // Remove markdown code block wrappers if present (e.g. ```json ... ``` or ``` ...)
   if (cleaned.startsWith('```')) {
     cleaned = cleaned.replace(/^```[a-zA-Z]*\s*/, '');
@@ -255,8 +263,8 @@ function sanitizeJsonString(str) {
   return cleaned;
 }
 
-// Request translation/explanation for selected text
-async function translateSelection(selectionText, config) {
+// Request translation/explanation for selected text with context
+async function translateSelection(word, context, config) {
   const { apiUrl, apiKey, apiModel, apiTemp, explainLang } = config;
   const cleanUrl = apiUrl.replace(/\/+$/, '');
   const targetUrl = `${cleanUrl}/chat/completions`;
@@ -272,22 +280,30 @@ async function translateSelection(selectionText, config) {
     ? 'Provide a concise Chinese translation/explanation.' 
     : 'Provide a very simple English definition/explanation.';
 
-  const systemPrompt = `You are a helpful reading assistant. The user selected the following English word or phrase because they don't know it. Provide a brief explanation.
+  const systemPrompt = `You are a helpful reading assistant. The user selected a word or phrase from a text because they don't know it.
+You will be given the target word/phrase and the sentence context in which it appears (the target word/phrase is emphasized with **markers** in the context).
+
+Your task is to provide two explanations:
+1. A general, context-independent explanation/translation of the word (representing its primary or dictionary meaning, independent of the sentence).
+2. A contextual explanation/translation of the word that is most appropriate for the provided sentence context.
+
 Explanation Style: ${languageInstruction}
 
 ### Constraints:
-1. Provide a direct, concise translation or explanation.
+1. Provide concise translations/explanations.
 2. Return ONLY a valid JSON object. Do not write markdown wrappers like \`\`\`json or conversational preamble.
 3. Return structured JSON matching this schema:
 {
-  "word": "string (the exact word or phrase selected)",
-  "explanation": "string (its explanation)"
+  "word": "string (the exact target word or phrase)",
+  "explanation": "string (the general/primary explanation of the word, independent of the sentence)",
+  "contextualExplanation": "string (the explanation/translation that fits best in this specific sentence context)"
 }
 
 ### Example of expected output structure (hypothetical, do not copy):
 {
-  "word": "stubborn",
-  "explanation": "${explainLang === 'zh' ? '固执的' : "refusing to change one's attitude or opinion"}"
+  "word": "bank",
+  "explanation": "${explainLang === 'zh' ? '银行；岸，堤' : 'an institution for receiving, keeping, and lending money; or the land alongside a body of water'}",
+  "contextualExplanation": "${explainLang === 'zh' ? '岸，堤' : 'the land alongside a body of water'}"
 }`;
 
   const controller = new AbortController();
@@ -301,7 +317,7 @@ Explanation Style: ${languageInstruction}
         model: apiModel,
         messages: [
           { role: 'system', content: systemPrompt },
-          { role: 'user', content: `Translate/explain: "${selectionText}"` }
+          { role: 'user', content: `Target Word: "${word}"\nContext Sentence: "${context}"` }
         ],
         temperature: apiTemp,
         response_format: { type: 'json_object' }
@@ -326,12 +342,20 @@ Explanation Style: ${languageInstruction}
     const cleanedJson = sanitizeJsonString(resultText);
     const parsedData = JSON.parse(cleanedJson);
 
-    if (parsedData && parsedData.explanation) {
-      return { success: true, explanation: parsedData.explanation };
-    } else if (parsedData && parsedData.translation) {
-      return { success: true, explanation: parsedData.translation };
+    if (parsedData && parsedData.explanation && parsedData.contextualExplanation) {
+      return { 
+        success: true, 
+        explanation: parsedData.explanation,
+        contextualExplanation: parsedData.contextualExplanation
+      };
+    } else if (parsedData && parsedData.explanation) {
+      return { 
+        success: true, 
+        explanation: parsedData.explanation,
+        contextualExplanation: parsedData.explanation 
+      };
     } else {
-      throw new Error('JSON structure missing "explanation" field.');
+      throw new Error('JSON structure missing "explanation" or "contextualExplanation" field.');
     }
 
   } catch (err) {
@@ -342,3 +366,4 @@ Explanation Style: ${languageInstruction}
     throw err;
   }
 }
+
